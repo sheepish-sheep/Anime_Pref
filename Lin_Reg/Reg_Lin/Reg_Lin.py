@@ -19,7 +19,6 @@ from common import run_any_model
 from plot_helpers import pred_vs_actual, top_coefs, cv_curve, coef_path
 
 
-
 def reglin(X_train, X_test, y_train, y_test, cv, base_mae, cols):
 
     pipe = make_pipeline(StandardScaler(), LinearRegression())
@@ -33,10 +32,12 @@ def reglin(X_train, X_test, y_train, y_test, cv, base_mae, cols):
     print("baseline CV MAE:", -baseline.mean())
     #
     #Actual Cross Val
-    scores = cross_val_score(pipe, X_train, y_train, cv=cv, scoring="neg_mean_absolute_error")
-    print("actual scores ", -scores)
-    print("actual CV MAE: ", -scores.mean())
-    print("actual Standereddiv: ",scores.std())
+    res = cross_validate(pipe, X_train, y_train, cv=cv, scoring=["neg_mean_absolute_error", "r2"])
+    mae = -res["test_neg_mean_absolute_error"]
+    r2 = res["test_r2"]
+    print("fold MAEs:", mae)
+    print("CV MAE:", mae.mean(), "+-", mae.std())
+    print("CV R2: ", r2.mean(), "+-", r2.std())
 
     #Train final model and print results 
     pipe.fit(X_train, y_train)
@@ -55,6 +56,8 @@ def reglin(X_train, X_test, y_train, y_test, cv, base_mae, cols):
     #Actual
     raw = pd.Series(pipe[-1].coef_ / pipe[0].scale_, index=cols[1:])
     print(raw.sort_values(key=abs, ascending=False).head(10))
+
+    return {"model": "Reg_Lin", "cv_mae": mae.mean(), "cv_mae_std": mae.std(), "cv_r2": r2.mean()}
 
 
 if __name__ == "__main__":
