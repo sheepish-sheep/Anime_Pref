@@ -1,29 +1,23 @@
 from pathlib import Path
+from collections.abc import Callable
 import json
 import numpy as np
 import pandas as pd
 
-from sklearn.linear_model import LinearRegression
-from sklearn.preprocessing import MultiLabelBinarizer, StandardScaler
+from sklearn.preprocessing import MultiLabelBinarizer
 from sklearn.model_selection import train_test_split, KFold, cross_val_score
-from sklearn.pipeline import make_pipeline
-from sklearn.metrics import r2_score, mean_absolute_error
 from sklearn.dummy import DummyRegressor
 
-from sklearn.model_selection import cross_validate
-ROOT = Path(__file__).resolve().parents[0]
-import sys
-sys.path.append(str(ROOT))
-from plot_helpers import pred_vs_actual, top_coefs, cv_curve, coef_path, model_comparison
+ROOT = Path(__file__).resolve().parent
 JSON_PATH = ROOT / "Data" / "cleaned_anime.json"
 
-def run_Any_Model(fun: function):
-    X, y = clean_Data_Helper()
-    cv = split_Cross_Val(X, y)
-    fun(X, y, cv)
+def run_any_model(fun: Callable):
+    X, y, cols = clean_data_helper()
+    X_train, X_test, y_train, y_test, cv, base_mae = split_cross_val(X, y)
+    return fun(X_train, X_test, y_train, y_test, cv, base_mae, cols)
 
 
-def clean_Data_Helper() -> tuple[dataframe, dataframe]:
+def clean_data_helper():
     with open(JSON_PATH, "r", encoding="utf-8") as f:
         data = json.load(f)
         raw_num = np.array([[d["my_score"], d["episodes"], d["mean"], (d.get("start_season") or {}).get("year"), d["popularity"], 
@@ -56,61 +50,20 @@ def clean_Data_Helper() -> tuple[dataframe, dataframe]:
     print(dataframe.shape)
     y = dataframe["my_score"].to_numpy()
     X = dataframe.drop(columns="my_score").to_numpy()
-    return X, y
+    return X, y, cols
 
-def split_Cross_Val(X, y):
-    #Standerizes the data and applies linear regression 
+def split_cross_val(X, y):
+    #Standerizes the data and runs a dummy baseline
     X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=0)
-    #Cross val scores:
-    #  
-    #Dummy Baseline
     cv = KFold(n_splits=5, shuffle=True, random_state=0)
-    dummy = DummyRegressor() 
-    baseline = cross_val_score(dummy, X_train, y_train, cv=cv, scoring="neg_mean_absolute_error")
-    print("baseline CV MAE: ", -baseline.mean())
-    return cv
+    baseline = cross_val_score(DummyRegressor(), X_train, y_train, cv=cv, scoring="neg_mean_absolute_error")
+    base_mae = -baseline.mean()
+    print("baseline CV MAE:", base_mae)
+    return X_train, X_test, y_train, y_test, cv, base_mae
     
 
 
     '''
-        #Find best alpha value 
-    log_space_val = np.logspace(-4, 0, 13)
-    results = []
-    for items in log_space_val:
-        p_value = make_pipeline(StandardScaler(), Lasso(alpha=items, max_iter=50000))
-        temp_score = cross_val_score(p_value, X_train, y_train, cv=cv, scoring="neg_mean_absolute_error")
-        p_value.fit(X_train, y_train)
-        nz = (p_value[-1].coef_ != 0).sum()
-        results.append((items, -temp_score.mean(), temp_score.std(), nz))
-        print(f"alpha={items:.4f}  CV MAE={-temp_score.mean():.3f} +- {temp_score.std():.3f}  nonzero={nz}")
-    best_alpha = min(results, key=lambda r: r[1])[0]
-    print("best alpha:", best_alpha)
-    pipe = make_pipeline(StandardScaler(), Lasso(alpha=best_alpha, max_iter=50000))
-
-    #
-    #Actual Cross Val
-    res = cross_validate(pipe, X_train, y_train, cv=cv, scoring=["neg_mean_absolute_error", "r2"])
-    mae = -res["test_neg_mean_absolute_error"]
-    r2 = res["test_r2"]
-    print("fold MAEs:", mae)
-    print("CV MAE:", mae.mean(), "+-", mae.std())
-    print("CV R2: ", r2.mean(), "+-", r2.std())
-
-    #Train final model and print results 
-    pipe.fit(X_train, y_train)
-    y_pred = pipe.predict(X_test)
-    print("Test MAE: ", mean_absolute_error(y_test, y_pred))
-    print("Test R2: ", r2_score(y_test, y_pred))
-
-    #Weights
-    coefs = pd.Series(pipe[-1].coef_, index=cols[1:])
-    top = coefs.sort_values(key=abs, ascending=False).head(10)
-    print(top)
-    print("intercept:", pipe[-1].intercept_)
-
-
-
-
     match name:
         case "Forest":
             return 
