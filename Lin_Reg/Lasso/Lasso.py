@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 
 from sklearn.preprocessing import StandardScaler
-from sklearn.model_selection import cross_val_score, cross_validate
+from sklearn.model_selection import cross_validate, GridSearchCV
 from sklearn.pipeline import make_pipeline
 from sklearn.metrics import r2_score, mean_absolute_error
 from sklearn.linear_model import Lasso
@@ -15,20 +15,15 @@ from common import run_any_model
 from plot_helpers import pred_vs_actual, top_coefs, cv_curve, coef_path
 
 def lasso(X_train, X_test, y_train, y_test, cv, base_mae, cols):
-    #Find best alpha value 
+    # Search every alpha
     log_space_val = np.logspace(-4, 0, 13)
-    results = []
-    for items in log_space_val:
-        p_value = make_pipeline(StandardScaler(), Lasso(alpha=items, max_iter=50000))
-        temp_score = cross_val_score(p_value, X_train, y_train, cv=cv, scoring="neg_mean_absolute_error")
-        p_value.fit(X_train, y_train)
-        nz = (p_value[-1].coef_ != 0).sum()
-        results.append((items, -temp_score.mean(), temp_score.std(), nz))
-        print(f"alpha={items:.4f}  CV MAE={-temp_score.mean():.3f} +- {temp_score.std():.3f}  nonzero={nz}")
-
-    best_alpha = min(results, key=lambda r: r[1])[0]
-    print("best alpha:", best_alpha)
-    pipe = make_pipeline(StandardScaler(), Lasso(alpha=best_alpha, max_iter=50000))
+    pipe = make_pipeline(StandardScaler(), Lasso(max_iter=50000))
+    param_grid = {"lasso__alpha": log_space_val}
+    grid = GridSearchCV(pipe, param_grid, cv=cv, scoring="neg_mean_absolute_error", n_jobs=-1)
+    grid.fit(X_train, y_train)
+    best_alpha = grid.best_params_["lasso__alpha"]
+    print("best alpha:", best_alpha, "CV MAE:", -grid.best_score_)
+    pipe = grid.best_estimator_
 
     #
     #Actual Cross Val
@@ -59,8 +54,9 @@ def lasso(X_train, X_test, y_train, y_test, cv, base_mae, cols):
 
     #graphs
     pred_vs_actual(y_test, y_pred)
-    cv_curve([r[0] for r in results], [r[1] for r in results], [r[2] for r in results], 
-                baseline=-base_mae, reference=0.664)
+    r = grid.cv_results_
+    alphas = np.array(r["param_lasso__alpha"]).astype(float)
+    cv_curve(alphas, -r["mean_test_score"], r["std_test_score"], baseline=base_mae, reference=0.664)
     coef_path(pipe, X_train, y_train, log_space_val, cols[1:])
     top_coefs(coefs)
 

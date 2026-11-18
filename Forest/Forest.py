@@ -1,9 +1,10 @@
 import sys
 from pathlib import Path
+import numpy as np
 import pandas as pd
 
 from sklearn.preprocessing import StandardScaler
-from sklearn.model_selection import cross_val_score, cross_validate
+from sklearn.model_selection import cross_validate, GridSearchCV
 from sklearn.pipeline import make_pipeline
 from sklearn.metrics import r2_score, mean_absolute_error
 from sklearn.ensemble import RandomForestRegressor
@@ -14,18 +15,14 @@ from common import run_any_model
 from plot_helpers import pred_vs_actual, top_coefs, cv_curve
 
 def forest(X_train, X_test, y_train, y_test, cv, base_mae, cols):
-    #Find best d value
-    leaf_sizes = [1, 2, 5, 10, 20, 40]
-    results = []
-    for items in leaf_sizes:
-        p_value = make_pipeline(StandardScaler(), RandomForestRegressor(n_estimators=300, min_samples_leaf=items, random_state=0, n_jobs=-1))
-        temp_score = cross_val_score(p_value, X_train, y_train, cv=cv, scoring="neg_mean_absolute_error")
-        results.append((items, -temp_score.mean(), temp_score.std()))
-        print(f"d={items}  CV MAE={-temp_score.mean():.3f} +- {temp_score.std():.3f}  ")
-
-    best_leaf = min(results, key=lambda r: r[1])[0]
-    print("best leaf:", best_leaf)
-    pipe = make_pipeline(StandardScaler(), RandomForestRegressor(n_estimators=300, min_samples_leaf=best_leaf, random_state=0, n_jobs=-1))
+    # Search every leaf size
+    pipe = make_pipeline(StandardScaler(), RandomForestRegressor(n_estimators=300, random_state=0, n_jobs=-1))
+    param_grid = {"randomforestregressor__min_samples_leaf": [1, 2, 5, 10, 20, 40]}
+    grid = GridSearchCV(pipe, param_grid, cv=cv, scoring="neg_mean_absolute_error", n_jobs=-1)
+    grid.fit(X_train, y_train)
+    best_leaf = grid.best_params_["randomforestregressor__min_samples_leaf"]
+    print("best leaf:", best_leaf, "CV MAE:", -grid.best_score_)
+    pipe = grid.best_estimator_
 
     #
     #Actual Cross Val
@@ -44,8 +41,10 @@ def forest(X_train, X_test, y_train, y_test, cv, base_mae, cols):
 
     #graphs
     pred_vs_actual(y_test, y_pred)
-    cv_curve([r[0] for r in results], [r[1] for r in results], [r[2] for r in results],
-                param_name="min_samples_leaf", baseline=-base_mae, reference=0.664, reference_label="Lasso")
+    r = grid.cv_results_
+    leaves = np.array(r["param_randomforestregressor__min_samples_leaf"]).astype(int)
+    cv_curve(leaves, -r["mean_test_score"], r["std_test_score"], param_name="min_samples_leaf", baseline=base_mae,
+    reference=0.664, reference_label="Lasso")
     top_coefs(pd.Series(pipe[-1].feature_importances_, index=cols[1:]), title="Feature importances")
 
     return {"model": "Forest", "cv_mae": mae.mean(), "cv_mae_std": mae.std(), "cv_r2": r2.mean()}

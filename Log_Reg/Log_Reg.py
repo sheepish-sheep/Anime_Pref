@@ -6,7 +6,7 @@ import matplotlib.pyplot as plt
 
 from sklearn.linear_model import LogisticRegression
 from sklearn.preprocessing import MultiLabelBinarizer, StandardScaler
-from sklearn.model_selection import train_test_split, StratifiedKFold, cross_val_score, cross_validate
+from sklearn.model_selection import train_test_split, StratifiedKFold, cross_validate, GridSearchCV
 from sklearn.pipeline import make_pipeline
 from sklearn.metrics import r2_score, mean_absolute_error, ConfusionMatrixDisplay
 from sklearn.dummy import DummyClassifier
@@ -76,18 +76,14 @@ print("baseline CV accuracy:", baseline["test_accuracy"].mean())
 print("baseline CV MAE:", -baseline["test_neg_mean_absolute_error"].mean())
 
 
-#Find best alpha value 
-log_space_val = np.logspace(-3, 2, 11)
-results = []
-for items in log_space_val:
-    p_value = make_pipeline(StandardScaler(), LogisticRegression(C=items, l1_ratio=1, solver="saga", max_iter=5000))
-    temp_score = cross_val_score(p_value, X_train, y_train, cv=cv, scoring="neg_mean_absolute_error", n_jobs=-1)
-    results.append((items, -temp_score.mean(), temp_score.std()))
-    print(f"C={items:.4f}  CV MAE={-temp_score.mean():.3f} +- {temp_score.std():.3f}")
-
-best_c = min(results, key=lambda r: r[1])[0]
-print("best c:", best_c)
-pipe = make_pipeline(StandardScaler(), LogisticRegression(C=best_c, l1_ratio=1, solver="saga", max_iter=5000))
+# Search every C
+pipe = make_pipeline(StandardScaler(), LogisticRegression(l1_ratio=1, solver="saga", max_iter=5000))
+param_grid = {"logisticregression__C": np.logspace(-3, 2, 11)}
+grid = GridSearchCV(pipe, param_grid, cv=cv, scoring="neg_mean_absolute_error", n_jobs=-1)
+grid.fit(X_train, y_train)
+best_c = grid.best_params_["logisticregression__C"]
+print("best c:", best_c, "CV MAE:", -grid.best_score_)
+pipe = grid.best_estimator_
 
 
 #
@@ -133,6 +129,8 @@ plt.show()
 
 #graphs
 pred_vs_actual(y_test, expected)
-cv_curve([r[0] for r in results], [r[1] for r in results], [r[2] for r in results],
+r = grid.cv_results_
+cs = np.array(r["param_logisticregression__C"]).astype(float)
+cv_curve(cs, -r["mean_test_score"], r["std_test_score"],
         param_name="C", baseline=-baseline["test_neg_mean_absolute_error"].mean(), reference=0.664, reference_label="Lasso")
 top_coefs(coefs.loc[top_class], title=f"Weights pushing toward a {top_class}")
