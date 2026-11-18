@@ -6,8 +6,10 @@ from sklearn.model_selection import cross_val_score, cross_validate
 from sklearn.pipeline import make_pipeline
 from sklearn.metrics import r2_score, mean_absolute_error
 from sklearn.neighbors import KNeighborsRegressor
+import numpy as np
+from sklearn.model_selection import GridSearchCV
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.append(str(ROOT))
 from common import run_any_model
 from plot_helpers import pred_vs_actual, cv_curve
@@ -17,18 +19,14 @@ def knn(X_train, X_test, y_train, y_test, cv, base_mae, cols):
     X_train = X_train[:, :7]
     X_test = X_test[:, :7]
 
-    #Find best k value
-    k_values = [1, 3, 5, 7, 11, 15, 21, 31, 51]
-    results = []
-    for items in k_values:
-        p_value = make_pipeline(StandardScaler(), KNeighborsRegressor(n_neighbors=items, weights="distance"))
-        temp_score = cross_val_score(p_value, X_train, y_train, cv=cv, scoring="neg_mean_absolute_error")
-        results.append((items, -temp_score.mean(), temp_score.std()))
-        print(f"k={items:.4f}  CV MAE={-temp_score.mean():.3f} +- {temp_score.std():.3f} ")
-
-    best_k = min(results, key=lambda r: r[1])[0]
-    print("best k:", best_k)
-    pipe = make_pipeline(StandardScaler(), KNeighborsRegressor(n_neighbors=best_k, weights="distance"))
+    # Search every k
+    pipe = make_pipeline(StandardScaler(), KNeighborsRegressor(weights="distance"))
+    param_grid = {"kneighborsregressor__n_neighbors": [1, 3, 5, 7, 11, 15, 21, 31, 51],}
+    grid = GridSearchCV(pipe, param_grid, cv=cv, scoring="neg_mean_absolute_error", n_jobs=-1)
+    grid.fit(X_train, y_train)
+    best_k = grid.best_params_["kneighborsregressor__n_neighbors"]
+    print("best k:", best_k, "CV MAE:", -grid.best_score_)
+    pipe = grid.best_estimator_
 
     #
     #Actual Cross Val
@@ -47,8 +45,10 @@ def knn(X_train, X_test, y_train, y_test, cv, base_mae, cols):
 
     #graphs
     pred_vs_actual(y_test, y_pred)
-    cv_curve([r[0] for r in results], [r[1] for r in results], [r[2] for r in results],
-                param_name="k", baseline=-base_mae, reference=0.664)
+    r = grid.cv_results_
+    ks = np.array(r["param_kneighborsregressor__n_neighbors"]).astype(int)
+    cv_curve(ks, -r["mean_test_score"], r["std_test_score"], param_name="k", baseline=base_mae, 
+    reference=0.664, reference_label="Lasso")
 
     return {"model": "kNN", "cv_mae": mae.mean(), "cv_mae_std": mae.std(), "cv_r2": r2.mean()}
 
