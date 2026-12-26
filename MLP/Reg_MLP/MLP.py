@@ -64,7 +64,7 @@ def mlp(X_train, X_test, y_train, y_test, cv, base_mae, cols):
     plt.close()
 
     perm = permutation_importance(pipe, X_test, y_test, scoring="neg_mean_absolute_error", n_repeats=10, random_state=0, n_jobs=-1)
-    imp = pd.Series(perm.importances_mean, index=cols[1:])
+    imp = pd.Series(perm.importances_mean, index=cols)
     print(imp.sort_values(ascending=False).head(10))
     top_coefs(imp, title="MLP permutation importance (MAE increase)")
 

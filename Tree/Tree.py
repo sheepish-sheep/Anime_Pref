@@ -46,11 +46,11 @@ def tree(X_train, X_test, y_train, y_test, cv, base_mae, cols):
     ds = np.array(r["param_decisiontreeregressor__max_depth"]).astype(int)
     cv_curve(ds, -r["mean_test_score"], r["std_test_score"], param_name="max_depth", baseline=base_mae,
     reference=0.664, reference_label="Lasso")
-    top_coefs(pd.Series(pipe[-1].feature_importances_, index=cols[1:]), title="Feature importances")
+    top_coefs(pd.Series(pipe[-1].feature_importances_, index=cols), title="Feature importances")
 
     small = DecisionTreeRegressor(max_depth=3, random_state=0).fit(X_train, y_train)
     plt.figure(figsize=(18, 8))
-    plot_tree(small, feature_names=cols[1:], filled=True, rounded=True, fontsize=9)
+    plot_tree(small, feature_names=cols, filled=True, rounded=True, fontsize=9)
     plt.savefig(Path(__file__).parent / "outputs" / "tree_depth3.png", dpi=150, bbox_inches="tight")
     plt.close()
 

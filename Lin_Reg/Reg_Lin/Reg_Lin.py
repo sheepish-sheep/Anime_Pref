@@ -47,14 +47,14 @@ def reglin(X_train, X_test, y_train, y_test, cv, base_mae, cols):
     pred_vs_actual(y_test, y_pred) 
 
     #Weights
-    coefs = pd.Series(pipe[-1].coef_, index=cols[1:])
+    coefs = pd.Series(pipe[-1].coef_, index=cols)
     top = coefs.sort_values(key=abs, ascending=False).head(10)
     print(top)
     print("intercept:", pipe[-1].intercept_)
     top_coefs(coefs, show = True)
 
     #Actual
-    raw = pd.Series(pipe[-1].coef_ / pipe[0].scale_, index=cols[1:])
+    raw = pd.Series(pipe[-1].coef_ / pipe[0].scale_, index=cols)
     print(raw.sort_values(key=abs, ascending=False).head(10))
 
     return {"model": "Reg_Lin", "cv_mae": mae.mean(), "cv_mae_std": mae.std(), "cv_r2": r2.mean()}

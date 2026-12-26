@@ -45,7 +45,7 @@ def forest(X_train, X_test, y_train, y_test, cv, base_mae, cols):
     leaves = np.array(r["param_randomforestregressor__min_samples_leaf"]).astype(int)
     cv_curve(leaves, -r["mean_test_score"], r["std_test_score"], param_name="min_samples_leaf", baseline=base_mae,
     reference=0.664, reference_label="Lasso")
-    top_coefs(pd.Series(pipe[-1].feature_importances_, index=cols[1:]), title="Feature importances")
+    top_coefs(pd.Series(pipe[-1].feature_importances_, index=cols), title="Feature importances")
 
     return {"model": "Forest", "cv_mae": mae.mean(), "cv_mae_std": mae.std(), "cv_r2": r2.mean()}
 

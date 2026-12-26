@@ -60,7 +60,7 @@ def poly(X_train, X_test, y_train, y_test, cv, base_mae, cols):
     print("kept:", (coefs != 0).sum(), "of", len(coefs))
     print(coefs[coefs != 0].sort_values(key=abs, ascending=False))
 
-    orig = list(cols[1:])
+    orig = list(cols)
     num_names = [orig[i] for i in num_idx]
 
     def readable(name):
@@ -76,7 +76,7 @@ def poly(X_train, X_test, y_train, y_test, cv, base_mae, cols):
     r = grid.cv_results_
     alphas = np.array(r["param_lasso__alpha"]).astype(float)
     cv_curve(alphas, -r["mean_test_score"], r["std_test_score"], baseline=base_mae, reference=0.664)
-    coef_path(pipe, X_train, y_train, log_space_val, cols[1:])
+    coef_path(pipe, X_train, y_train, log_space_val, cols)
     coefs_names = pd.Series(pipe[-1].coef_, index=feat_names)
     top_coefs(coefs_names)
 

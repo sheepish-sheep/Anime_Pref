@@ -41,13 +41,13 @@ def lasso(X_train, X_test, y_train, y_test, cv, base_mae, cols):
     print("Test R2: ", r2_score(y_test, y_pred))
 
     #Weights
-    coefs = pd.Series(pipe[-1].coef_, index=cols[1:])
+    coefs = pd.Series(pipe[-1].coef_, index=cols)
     top = coefs.sort_values(key=abs, ascending=False).head(10)
     print(top)
     print("intercept:", pipe[-1].intercept_)
 
     #Actual
-    raw = pd.Series(pipe[-1].coef_ / pipe[0].scale_, index=cols[1:])
+    raw = pd.Series(pipe[-1].coef_ / pipe[0].scale_, index=cols)
     print(raw.sort_values(key=abs, ascending=False).head(10))
     print("kept:", (coefs != 0).sum(), "of", len(coefs))
     print(coefs[coefs != 0].sort_values(key=abs, ascending=False))
@@ -57,7 +57,7 @@ def lasso(X_train, X_test, y_train, y_test, cv, base_mae, cols):
     r = grid.cv_results_
     alphas = np.array(r["param_lasso__alpha"]).astype(float)
     cv_curve(alphas, -r["mean_test_score"], r["std_test_score"], baseline=base_mae, reference=0.664)
-    coef_path(pipe, X_train, y_train, log_space_val, cols[1:])
+    coef_path(pipe, X_train, y_train, log_space_val, cols)
     top_coefs(coefs)
 
     return {"model": "Lasso", "cv_mae": mae.mean(), "cv_mae_std": mae.std(), "cv_r2": r2.mean()}

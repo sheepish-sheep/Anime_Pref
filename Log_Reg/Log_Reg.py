@@ -108,7 +108,7 @@ print("Test MAE: ", mean_absolute_error(y_test, y_pred))
 print("Test R2: ", r2_score(y_test, y_pred))
 
 #Weights
-coefs = pd.DataFrame(pipe[-1].coef_, index=pipe[-1].classes_, columns=cols[1:])
+coefs = pd.DataFrame(pipe[-1].coef_, index=pipe[-1].classes_, columns=cols)
 top_class = pipe[-1].classes_[-1]
 print(coefs.loc[top_class].sort_values(key=abs, ascending=False).head(10))
 print("intercept:", pipe[-1].intercept_)

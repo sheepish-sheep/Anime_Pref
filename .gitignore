@@ -1,4 +1,30 @@
+# Secrets
 .env
-Data/*.json
+.env.*
+!.env.example
+
+# Python
 __pycache__/
+*.py[cod]
 .venv/
+venv/
+.ipynb_checkpoints/
+.pytest_cache/
+
+# Data, trained models, and plots (generated locally)
+Data/*.json
+models/
+**/outputs/
+
+# Node / web build output (web/.gitignore also covers these)
+node_modules/
+dist/
+
+# Editor, OS, and tool files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log
+**/.claude/settings.local.json
+tmpclaude-*

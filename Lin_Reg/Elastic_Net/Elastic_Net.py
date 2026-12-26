@@ -31,13 +31,13 @@ def elastic_net(X_train, X_test, y_train, y_test, cv, base_mae, cols):
     print("Test R2: ", r2_score(y_test, y_pred))
 
     #Weights
-    coefs = pd.Series(pipe[-1].coef_, index=cols[1:])
+    coefs = pd.Series(pipe[-1].coef_, index=cols)
     top = coefs.sort_values(key=abs, ascending=False).head(10)
     print(top)
     print("intercept:", pipe[-1].intercept_)
 
     #Actual
-    raw = pd.Series(pipe[-1].coef_ / pipe[0].scale_, index=cols[1:])
+    raw = pd.Series(pipe[-1].coef_ / pipe[0].scale_, index=cols)
     print(raw.sort_values(key=abs, ascending=False).head(10))
 
     print("alpha:", pipe[-1].alpha_, "l1_ratio:", pipe[-1].l1_ratio_)
